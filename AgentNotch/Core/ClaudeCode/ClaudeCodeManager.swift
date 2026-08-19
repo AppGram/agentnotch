@@ -852,6 +852,16 @@ final class ClaudeCodeManager: ObservableObject {
             sessionState.tokenUsage.cacheCreationInputTokens = usage["cache_creation_input_tokens"] as? Int ?? sessionState.tokenUsage.cacheCreationInputTokens
         }
 
+        // Sliding cache countdown: any cache hit resets the TTL (ignore replayed history)
+        if isLoadingHistoryBySession[sessionId] != true,
+           let usage = message["usage"] as? [String: Any] {
+            let read = usage["cache_read_input_tokens"] as? Int ?? 0
+            let created = usage["cache_creation_input_tokens"] as? Int ?? 0
+            if read > 0 || created > 0 {
+                CacheCountdownManager.shared.markActivity(.claudeCode)
+            }
+        }
+
         if let role = message["role"] as? String, role == "user",
            let content = message["content"] as? [[String: Any]] {
             for item in content {
@@ -1236,6 +1246,16 @@ final class ClaudeCodeManager: ObservableObject {
             state.tokenUsage.outputTokens = usage["output_tokens"] as? Int ?? state.tokenUsage.outputTokens
             state.tokenUsage.cacheReadInputTokens = usage["cache_read_input_tokens"] as? Int ?? state.tokenUsage.cacheReadInputTokens
             state.tokenUsage.cacheCreationInputTokens = usage["cache_creation_input_tokens"] as? Int ?? state.tokenUsage.cacheCreationInputTokens
+        }
+
+        // Sliding cache countdown: any cache hit resets the TTL (ignore replayed history)
+        if !isLoadingHistory,
+           let usage = message["usage"] as? [String: Any] {
+            let read = usage["cache_read_input_tokens"] as? Int ?? 0
+            let created = usage["cache_creation_input_tokens"] as? Int ?? 0
+            if read > 0 || created > 0 {
+                CacheCountdownManager.shared.markActivity(.claudeCode)
+            }
         }
 
         if let content = message["content"] as? [[String: Any]] {
