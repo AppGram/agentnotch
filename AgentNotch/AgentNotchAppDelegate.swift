@@ -30,9 +30,9 @@ final class AgentNotchAppDelegate: NSObject, NSApplicationDelegate, SettingsWind
     }
 
     @objc func showSettingsWindow() {
-        if let existingWindow = settingsWindow, existingWindow.isVisible {
+        if let window = settingsWindow {
+            window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
-            existingWindow.makeKeyAndOrderFront(nil)
             return
         }
 
@@ -42,7 +42,7 @@ final class AgentNotchAppDelegate: NSObject, NSApplicationDelegate, SettingsWind
         let hostingController = NSHostingController(rootView: settingsView)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 450, height: 300),
-            styleMask: [.titled, .closable, .miniaturizable],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
@@ -53,7 +53,7 @@ final class AgentNotchAppDelegate: NSObject, NSApplicationDelegate, SettingsWind
         window.isReleasedWhenClosed = false
 
         settingsWindow = window
-        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 }

@@ -6,6 +6,7 @@ struct AgentNotchContentView: View {
     @StateObject private var settings = AppSettings.shared
     @StateObject private var claudeCodeManager = ClaudeCodeManager.shared
     @StateObject private var codexManager = CodexManager.shared
+    @ObservedObject private var cacheManager = CacheCountdownManager.shared
     @State private var isHovering = false
     @State private var hoverTask: Task<Void, Never>?
     @State private var sessionStart = Date()
@@ -362,6 +363,7 @@ struct AgentNotchContentView: View {
             && (claudeCodeManager.sessionStates.values.contains { $0.isActive || $0.needsPermission }
                 || codexManager.sessionStates.values.contains { $0.isActive })
         let hasPermissionNeeded = settings.showPermissionIndicator && !claudeCodeManager.sessionsNeedingPermission.isEmpty
+        let cacheActive = settings.enableCacheTimer && (cacheManager.claudeActive || cacheManager.codexActive)
 
         // Determine what tool to show (prefer active Codex, then active Claude, then recent)
         let currentClaudeTool: ClaudeToolExecution? = claudeActiveTool ?? recentClaudeTool
@@ -388,7 +390,7 @@ struct AgentNotchContentView: View {
             : 0
 
         let rightWingWidth: CGFloat = (hasCurrentTool || isThinking) ? 120
-            : (hasPermissionNeeded ? 100 : 0)
+            : (hasPermissionNeeded ? 100 : (cacheActive ? 86 : 0))
 
         // If nothing to show, just return the notch width
         let hasAnyContent = showLeftWing || rightWingWidth > 0
@@ -563,6 +565,13 @@ struct AgentNotchContentView: View {
                                     .font(.system(size: 9, weight: .medium))
                                     .foregroundColor(.orange)
                             }
+                        } else if cacheActive {
+                            CacheCountdownPill(
+                                claudeRemaining: cacheManager.claudeRemaining,
+                                codexRemaining: cacheManager.codexRemaining,
+                                claudeActive: cacheManager.claudeActive,
+                                codexActive: cacheManager.codexActive
+                            )
                         }
                     }
                     .frame(width: rightWingWidth, alignment: .trailing)
@@ -730,6 +739,28 @@ struct AgentNotchContentView: View {
                     contextLimit: settings.contextTokenLimit,
                     showApiUsage: settings.enableClaudeUsage
                 )
+            }
+
+            // Cache countdown timer
+            if settings.enableCacheTimer && (cacheManager.claudeActive || cacheManager.codexActive) {
+                NotchSection(title: "Cache TTL") {
+                    VStack(spacing: 6) {
+                        if cacheManager.claudeActive {
+                            CacheCountdownRow(
+                                source: .claudeCode,
+                                remaining: cacheManager.claudeRemaining,
+                                ttl: TimeInterval(settings.cacheTimerTtlSeconds)
+                            )
+                        }
+                        if cacheManager.codexActive {
+                            CacheCountdownRow(
+                                source: .codex,
+                                remaining: cacheManager.codexRemaining,
+                                ttl: TimeInterval(settings.cacheTimerTtlSeconds)
+                            )
+                        }
+                    }
+                }
             }
 
             // Use Claude Code tokens when JSONL is source, otherwise use telemetry
@@ -1000,6 +1031,104 @@ struct AgentNotchContentView: View {
                 let minutes = (totalSeconds % 3600) / 60
                 return String(format: "%dh %02dm", hours, minutes)
             }
+        }
+    }
+
+    // MARK: - Cache Countdown
+
+    private struct CacheCountdownPill: View {
+        let claudeRemaining: TimeInterval
+        let codexRemaining: TimeInterval
+        let claudeActive: Bool
+        let codexActive: Bool
+
+        var body: some View {
+            HStack(spacing: 4) {
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundColor(displayColor)
+                Text(formatTime(displayRemaining))
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.85))
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(displayColor.opacity(0.15), in: Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(displayColor.opacity(0.4))
+            )
+        }
+
+        private var displayRemaining: TimeInterval {
+            if claudeActive && codexActive {
+                return min(claudeRemaining, codexRemaining)
+            }
+            return claudeActive ? claudeRemaining : codexRemaining
+        }
+
+        private var displayColor: Color {
+            if displayRemaining <= 20 { return .red }
+            if displayRemaining <= 60 { return .yellow }
+            return .green
+        }
+
+        private func formatTime(_ interval: TimeInterval) -> String {
+            let seconds = max(0, Int(interval.rounded(.up)))
+            return String(format: "%d:%02d", seconds / 60, seconds % 60)
+        }
+    }
+
+    private struct CacheCountdownRow: View {
+        let source: CacheCountdownManager.Source
+        let remaining: TimeInterval
+        let ttl: TimeInterval
+
+        private var color: Color {
+            if remaining <= 20 { return .red }
+            if remaining <= 60 { return .yellow }
+            return .green
+        }
+
+        var body: some View {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 7, height: 7)
+                    .shadow(color: color.opacity(0.6), radius: 2)
+
+                Text(source.rawValue)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(.white.opacity(0.7))
+
+                Spacer(minLength: 0)
+
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.1))
+                        Capsule()
+                            .fill(color.opacity(0.8))
+                            .frame(width: geo.size.width * progress)
+                    }
+                }
+                .frame(width: 60, height: 4)
+
+                Text(formatTime(remaining))
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundColor(color)
+                    .monospacedDigit()
+            }
+        }
+
+        private var progress: Double {
+            guard ttl > 0 else { return 0 }
+            return min(1.0, max(0.0, remaining / ttl))
+        }
+
+        private func formatTime(_ interval: TimeInterval) -> String {
+            let seconds = max(0, Int(interval.rounded(.up)))
+            return String(format: "%d:%02d", seconds / 60, seconds % 60)
         }
     }
 

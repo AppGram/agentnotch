@@ -135,6 +135,30 @@ struct TelemetryGeneralSettingsTab: View {
             } header: {
                 Text("Display")
             }
+
+            Section {
+                Toggle("Enable cache countdown timer", isOn: $settings.enableCacheTimer)
+                    .disabled(!(settings.enableClaudeCodeJSONL || settings.enableCodexJSONL))
+
+                Toggle("Play sound alerts", isOn: $settings.cacheTimerSoundsEnabled)
+                    .disabled(!settings.enableCacheTimer)
+
+                Stepper(value: $settings.cacheTimerTtlSeconds, in: 60...600, step: 30) {
+                    HStack {
+                        Text("Cache TTL")
+                        Spacer()
+                        Text("\(settings.cacheTimerTtlSeconds)s")
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .disabled(!settings.enableCacheTimer)
+
+                Text("Resets whenever a message uses cached tokens. Alerts at 1:30, 1:00, every 10s, then 0:20, 0:10 and 0:00.")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+            } header: {
+                Text("Cache Timer")
+            }
         }
         .formStyle(.grouped)
         .padding()

@@ -52,6 +52,11 @@ public final class AppSettings: ObservableObject {
     @AppStorage("claudeUsageRefreshInterval") public var claudeUsageRefreshInterval: Int = 180  // seconds
     @AppStorage("showClaudeUsageInClosedNotch") public var showClaudeUsageInClosedNotch: Bool = true
 
+    // Cache countdown timer
+    @AppStorage("enableCacheTimer") public var enableCacheTimer: Bool = true
+    @AppStorage("cacheTimerTtlSeconds") public var cacheTimerTtlSeconds: Int = 300
+    @AppStorage("cacheTimerSoundsEnabled") public var cacheTimerSoundsEnabled: Bool = true
+
     public var mcpConfiguration: MCPConfiguration {
         MCPConfiguration(
             binaryPath: mcpBinaryPath,

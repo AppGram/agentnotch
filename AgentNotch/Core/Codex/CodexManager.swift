@@ -472,6 +472,12 @@ final class CodexManager: ObservableObject {
                 sessionState.tokenUsage.reasoningOutputTokens = totalUsage["reasoning_output_tokens"] as? Int ?? 0
                 sessionState.tokenUsage.totalTokens = totalUsage["total_tokens"] as? Int ?? 0
 
+                // Sliding cache countdown: a cache hit resets the TTL (ignore replayed history)
+                if isLoadingHistoryBySession[sessionId] != true,
+                   (totalUsage["cached_input_tokens"] as? Int ?? 0) > 0 {
+                    CacheCountdownManager.shared.markActivity(.codex)
+                }
+
                 if let contextWindow = info["model_context_window"] as? Int {
                     sessionState.tokenUsage.modelContextWindow = contextWindow
                 }
