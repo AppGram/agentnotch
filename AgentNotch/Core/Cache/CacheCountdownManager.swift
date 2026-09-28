@@ -26,10 +26,10 @@ final class CacheCountdownManager: ObservableObject {
     @Published private(set) var claudeActive = false
     @Published private(set) var codexActive = false
 
-    /// Subtle alerts: 1:30, 1:00, then every 10s down to 0:30.
-    private static let subtleMilestones: Set<Int> = [90, 60, 50, 40, 30]
-    /// Prominent alerts: 0:20, 0:10 and expiry.
-    private static let prominentMilestones: Set<Int> = [20, 10, 0]
+    /// Subtle alerts: 1:30, 1:00, then every 10s down to 0:40.
+    private static let subtleMilestones: Set<Int> = [90, 60, 50, 40]
+    /// Prominent alerts: 0:30, 0:20, 0:10 and expiry.
+    private static let prominentMilestones: Set<Int> = [30, 20, 10, 0]
 
     private struct Tracker {
         var lastTouch: Date?
